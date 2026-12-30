@@ -11,8 +11,9 @@ use sqlx::{PgPool, query, query_as, query_scalar};
 use tracing::error;
 use url::Url;
 
-const LINK_TTL: i64 = 3; // in days
+const LINK_TTL_DAYS: i64 = 3;
 
+/// Проверка живости сервиса и доступности БД.
 pub async fn healthz(State(pool): State<PgPool>) -> impl IntoResponse {
     match query_scalar::<_, i32>("SELECT 1").fetch_one(&pool).await {
         Ok(_) => (StatusCode::OK, Json(json!({ "status": "ok" }))),
@@ -26,6 +27,7 @@ pub async fn healthz(State(pool): State<PgPool>) -> impl IntoResponse {
     }
 }
 
+/// Создает короткую ссылку.
 pub async fn create_link(
     State(pool): State<PgPool>,
     Json(payload): Json<CreateLinkRequest>,
@@ -61,7 +63,7 @@ pub async fn create_link(
         None => nanoid!(6),
     };
 
-    let expires_at = Utc::now() + Duration::days(LINK_TTL);
+    let expires_at = Utc::now() + Duration::days(LINK_TTL_DAYS);
 
     query(
         r#"
@@ -78,6 +80,22 @@ pub async fn create_link(
     Ok(Json(CreateLinkResponse { short_code }))
 }
 
+/// Возвращает все ссылки из БД.
+pub async fn list_links(State(pool): State<PgPool>) -> Result<Json<Vec<Link>>, AppError> {
+    let links = query_as(
+        r#"
+        SELECT *
+        FROM links
+        ORDER BY created_at DESC
+        "#,
+    )
+    .fetch_all(&pool)
+    .await?;
+
+    Ok(Json(links))
+}
+
+/// Редирект по короткому коду, инкремент счетчика кликов.
 pub async fn redirect(
     State(pool): State<PgPool>,
     Path(code): Path<String>,
