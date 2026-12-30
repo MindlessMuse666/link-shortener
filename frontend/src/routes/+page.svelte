@@ -1,4 +1,6 @@
 <script lang="ts">
+    import {onMount} from "svelte";
+
     const BACKEND_URL = 'http://localhost:3000';
 
     let url = $state('');
@@ -6,6 +8,13 @@
     let shortCode = $state('');
     let error = $state('');
     let loading = $state(false);
+    let links = $state<Array<{
+        id: number;
+        original_url: string;
+        short_code: string;
+        click: number;
+    }>>([]);
+    let linksLoading = $state(false);
 
     type ApiResponse =
         | { short_code: string }
@@ -42,6 +51,21 @@
             loading = false;
         }
     }
+
+    async function loadLinks() {
+        linksLoading = true;
+
+        try {
+            const res = await fetch('api/links');
+            links = await res.json();
+        } catch {
+            error = 'failed to load links list';
+        } finally {
+            linksLoading = false;
+        }
+    }
+
+    onMount(loadLinks)
 </script>
 
 <main>
@@ -84,4 +108,30 @@
             </a>
         </div>
     {/if}
+
+    <section class="links">
+        <h2>Все ссылки</h2>
+
+        {#if linksLoading}
+            <p>Загружаем...</p>
+        {:else if links.length === 0}
+            <p>Пока нет ни одной ссылки.</p>
+        {:else}
+            <ul>
+                {#each links as link (link.id)}
+                    <li class="link-item">
+                        <a href={`${BACKEND_URL}/${link.short_code}`}
+                           target="_blank"
+                           rel="noopener"
+                        >
+                            {BACKEND_URL}/{link.short_code}
+                        </a>
+
+                        <span class="clicks">{link.click} кликов</span>
+                        <span class="original">{link.original_url}</span>
+                    </li>
+                {/each}
+            </ul>
+        {/if}
+    </section>
 </main>
