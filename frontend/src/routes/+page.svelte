@@ -6,15 +6,23 @@
     let url = $state('');
     let alias = $state('');
     let shortCode = $state('');
-    let error = $state('');
-    let loading = $state(false);
     let links = $state<Array<{
         id: number;
         original_url: string;
         short_code: string;
         click: number;
     }>>([]);
+    let loading = $state(false);
     let linksLoading = $state(false);
+
+    let error = $state('');
+    let urlError = $derived(
+        url.trim().length === 0
+            ? 'Введите ссылку'
+            : !url.includes('.') && !url.includes('://')
+                ? 'Похоже, это не ссылка'
+                : ''
+    );
 
     type ApiResponse =
         | { short_code: string }
@@ -74,7 +82,7 @@
     <form onsubmit={createLink}>
         <label>
             Ссылка
-            <input type="url"
+            <input type="text"
                    bind:value={url}
                    required
                    placeholder="Введите ссылку для сокращения"
@@ -91,13 +99,17 @@
             />
         </label>
 
-        <button type="submit" disabled={loading || !url.trim()}>
+        <button type="submit" disabled={loading || urlError !== ''}>
             {loading ? 'Создаём...' : 'Сократить'}
         </button>
     </form>
 
     {#if error}
         <p class="error">{error}</p>
+    {/if}
+
+    {#if urlError}
+        <p class="error">{urlError}</p>
     {/if}
 
     {#if shortCode}
