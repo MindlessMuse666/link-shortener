@@ -2,17 +2,17 @@ mod error;
 mod models;
 mod routes;
 
+use crate::routes::{create_link, healthz, list_links, redirect};
 use axum::Router;
-use axum::routing::{get};
+use axum::routing::get;
 use sqlx::postgres::PgPoolOptions;
 use std::error::Error;
 use std::net::SocketAddr;
 use tower_http::trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer};
 use tracing::Level;
-use tracing_subscriber::{EnvFilter, fmt};
 use tracing_subscriber::layer::SubscriberExt;
 use tracing_subscriber::util::SubscriberInitExt;
-use crate::routes::{create_link, healthz, list_links, redirect};
+use tracing_subscriber::EnvFilter;
 
 const DB_MAX_CONNECTIONS: u32 = 5;
 
