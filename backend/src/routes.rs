@@ -9,7 +9,7 @@ use nanoid::nanoid;
 use serde_json::json;
 use sqlx::{PgPool, query, query_as, query_scalar};
 use tracing::error;
-use url::Url;
+use validator::Validate;
 
 const LINK_TTL_DAYS: i64 = 3;
 
@@ -32,12 +32,13 @@ pub async fn create_link(
     State(pool): State<PgPool>,
     Json(payload): Json<CreateLinkRequest>,
 ) -> Result<Json<CreateLinkResponse>, AppError> {
-    let parsed =
-        Url::parse(&payload.url).map_err(|_| AppError::Validation("invalid url".into()))?;
-    if !matches!(parsed.scheme(), "http" | "https") {
-        return Err(AppError::Validation(
-            "url must be \"http\" or \"https\"".into(),
-        ));
+    payload
+        .validate()
+        .map_err(|e| AppError::Validation(e.to_string()))?;
+
+    let mut url = payload.url.trim().to_string();
+    if !url.starts_with("http://") && !url.starts_with("https://") {
+        url = format!("https://{url}");
     }
 
     let short_code = match payload.alias {
@@ -71,7 +72,7 @@ pub async fn create_link(
         VALUES ($1, $2, $3)
         "#,
     )
-    .bind(&payload.url)
+    .bind(&url)
     .bind(&short_code)
     .bind(expires_at)
     .execute(&pool)
