@@ -7,9 +7,11 @@ use axum::routing::{get};
 use sqlx::postgres::PgPoolOptions;
 use std::error::Error;
 use std::net::SocketAddr;
-use tower_http::trace::TraceLayer;
+use tower_http::trace::{DefaultMakeSpan, DefaultOnResponse, TraceLayer};
+use tracing::Level;
 use tracing_subscriber::{EnvFilter, fmt};
-
+use tracing_subscriber::layer::SubscriberExt;
+use tracing_subscriber::util::SubscriberInitExt;
 use crate::routes::{create_link, healthz, list_links, redirect};
 
 const DB_MAX_CONNECTIONS: u32 = 5;
@@ -35,8 +37,12 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .route("/healthz", get(healthz))
         .route("/api/links", get(list_links).post(create_link))
         .route("/{code}", get(redirect))
-        .with_state(pool)
-        .layer(TraceLayer::new_for_http());
+        .layer(
+            TraceLayer::new_for_http()
+                .make_span_with(DefaultMakeSpan::new().level(Level::INFO))
+                .on_response(DefaultOnResponse::new().level(Level::INFO))
+        )
+        .with_state(pool);
 
     // init app
     let addr = SocketAddr::from(([0, 0, 0, 0], 3000));
@@ -49,7 +55,9 @@ async fn main() -> Result<(), Box<dyn Error>> {
 }
 
 fn setup_logger() {
-    fmt()
-        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
-        .init();
+    tracing_subscriber::registry()
+        .with(EnvFilter::try_from_default_env()
+            .unwrap_or_else(|_| "backend=info,tower_http=info".into()))
+        .with(tracing_subscriber::fmt::layer())
+        .init()
 }
